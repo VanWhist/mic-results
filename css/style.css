@@ -338,7 +338,7 @@ table.fis thead th.gl { border-left: 1px solid var(--line); }
 table.fis thead th.gr { border-right: 1px solid var(--line); }
 table.fis td.num { text-align: right; }
 table.fis td.name { font-weight: 700; }
-table.fis td.name a { color: var(--ink); text-decoration: none; }
+table.fis td.name a:not(.video-link) { color: var(--ink); text-decoration: none; }
 table.fis td.name a:hover { text-decoration: underline; color: var(--accent); }
 table.fis td.bd { font-weight: 700; text-align: left; padding-left: 8px; }
 table.fis td.jump { text-align: left; }
@@ -626,6 +626,9 @@ a.hist-card {
   background: #fff; color: var(--ink); text-decoration: none;
 }
 a.hist-card:active, a.hist-card:hover { border-color: var(--accent); background: var(--accent-soft); }
+.hist-item { display: flex; gap: 6px; min-width: 0; }
+.hist-item .hist-card { flex: 1 1 auto; min-width: 0; }
+.hist-item .video-link { flex: 0 0 auto; display: flex; align-items: center; margin-left: 0; border-radius: 10px; font-size: 12.5px; }
 .hc-top { display: flex; gap: 8px; font-size: 12.5px; color: var(--muted); min-width: 0; }
 .hc-event { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hc-main { display: flex; align-items: baseline; gap: 10px; margin-top: 2px; }
@@ -674,3 +677,18 @@ details.about-more > summary { cursor: pointer; color: var(--accent); font-size:
 /* 日付は折り返さない（大会名のほうを省略する） */
 .hc-date { flex: 0 0 auto; white-space: nowrap; }
 .hc-event { min-width: 0; }
+
+/* ランの映像を開くリンク（videos/videos.json にあるランだけ） */
+.video-link {
+  position: relative; display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 600; line-height: 1.55;
+  text-decoration: none; white-space: nowrap;
+}
+table.fis .video-link { line-height: 1.25; }   /* 表の行の高さを変えない */
+/* 指で押す画面では、見た目はそのままで押せる範囲だけを広げる */
+.fis-card .video-link::after { content: ""; position: absolute; inset: -12px -8px; }
+.fis-sub-head .video-link::after { inset: -4px -8px -12px; }   /* 上は選手名のリンクなので広げない */
+@media (pointer: coarse) {
+  td .video-link::after { content: ""; position: absolute; inset: -8px -4px; }
+}
+.fis-card .video-link { margin-left: 0; font-size: 12.5px; line-height: 1.4; }

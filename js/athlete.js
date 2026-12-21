@@ -3,13 +3,14 @@
 import * as data from './data.js';
 import {
   el, clear, num, mountNav, errorBox, eventShortName, genderLabel, roundLabel, tierBadge, TIER_SHORT, athleteMatches,
-  athleteHref, eventHref, queryParam, statusBadge, isNarrow, onWidthChange,
+  athleteHref, eventHref, queryParam, statusBadge, isNarrow, onWidthChange, videoLink,
 } from './ui.js';
 
 let athletes = [];
 let runs = [];
 let rounds = new Map();   // round_id → { event, round }
 let manifest = null;
+let videos = new Map();   // run_id → 映像の URL（映像のあるランだけ）
 
 function renderSearch(query) {
   const box = clear(document.getElementById('results'));
@@ -90,7 +91,7 @@ function renderHistory(a) {
       el('td', { text: run.date || '' }),
       el('td', {}, el('a', { href: eventHref(ctx.event.event_id, run.round_id), text: eventShortName(ctx.event) + (ctx.event.name_ja ? '' : '') })),
       el('td', { class: 'place', text: placeOf(ctx.event), title: placeOf(ctx.event) || null }),
-      el('td', { text: genderLabel(run.gender) + ' ' + roundLabel(ctx.round) }),
+      el('td', {}, [genderLabel(run.gender) + ' ' + roundLabel(ctx.round), videoLink(videos.get(run.run_id), run)]),
       el('td', { class: 'num' }, [run.rank ? run.rank + ' / ' + n : '—', ...statusBadge(run)]),
       el('td', { class: 'num', text: run.run_score !== null && run.run_score !== undefined ? num(run.run_score) : '—' }),
       el('td', { class: 'num', text: run.tier === 'detail' && run.status === 'OK' ? num(run.turns_total) + ' / ' + num(run.air_total) + ' / ' + num(run.time_points) : '' }),
@@ -109,7 +110,7 @@ function renderHistory(a) {
 function historyCard(run, ctx) {
   const detail = run.tier === 'detail' && run.status === 'OK';
   const jumps = (run.air || []).map((x) => x.jump).filter(Boolean).join('・');
-  return el('a', { class: 'hist-card', href: eventHref(ctx.event.event_id, run.round_id) }, [
+  const card = el('a', { class: 'hist-card', href: eventHref(ctx.event.event_id, run.round_id) }, [
     el('div', { class: 'hc-top' }, [
       el('span', { class: 'hc-date', text: run.date || '' }),
       el('span', { class: 'hc-event', text: eventShortName(ctx.event) }),
@@ -126,6 +127,9 @@ function historyCard(run, ctx) {
       jumps ? el('span', { class: 'hc-jumps', text: jumps }) : null,
     ]) : null,
   ]);
+  // カード全体が結果表へのリンクなので、映像のリンクは中に入れず右に並べる
+  const video = videoLink(videos.get(run.run_id), run);
+  return video ? el('div', { class: 'hist-item' }, [card, video]) : card;
 }
 
 function historyCards(list) {
@@ -244,6 +248,7 @@ function jumpCards(list) {
 
 async function main() {
   mountNav('athlete.html');
+  const videosLoading = data.videos();   // 待たない。届いたら下で描き直す
   try {
     manifest = await data.manifest();
     athletes = await data.athletes();
@@ -276,6 +281,15 @@ async function main() {
   renderHistory(a);
   renderChart(a);
   renderJumps(a);
+  videosLoading.then((v) => {
+    videos = v;
+    if (!runs.some((r) => v.has(r.run_id))) return;
+    // 描き直しても、見ている人が開け閉めしたシーズンはそのままにする
+    const seasons = () => [...document.querySelectorAll('#history details.hist-season')];
+    const open = seasons().map((d) => d.open);
+    renderHistory(a);
+    seasons().forEach((d, i) => { d.open = open[i]; });
+  });
   onWidthChange(() => { renderHistory(a); renderJumps(a); });
 }
 

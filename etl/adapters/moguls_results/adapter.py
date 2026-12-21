@@ -43,8 +43,8 @@ def pdf_path(rel):
     return os.path.join(config.MOGULS_PDF_ROOT, rel)
 
 
-def event_url(event_id):
-    return f"{SITE}event.html?id={event_id}"
+def event_url(event_id, round_id=None):
+    return f"{SITE}index.html?event={event_id}" + (f"&round={round_id}" if round_id else '')
 
 
 def load_rules(version):
@@ -84,7 +84,7 @@ def load_event(ev, imported_at, log=None):
             'rel': 'moguls-results/' + src['pdf'], 'path': pdf_path(src['pdf']), 'pdf_sha256': src['pdf_sha256'],
             'pages': None, 'url': src.get('fis_url'), 'page_url': event_url(ev['event_id']), 'rules_version': rules_version,
             'name_ja': ev.get('name_ja'), 'format': ev.get('format'),
-            'upstream': {'site': 'moguls-results', 'url': event_url(ev['event_id']) + '#' + r['round_id'],
+            'upstream': {'site': 'moguls-results', 'url': event_url(ev['event_id'], r['round_id']),
                          'tier': 'detail', 'verification': r.get('verification'), 'data_version': up['manifest']['dataVersion']},
         }
         course = r.get('course') or {}

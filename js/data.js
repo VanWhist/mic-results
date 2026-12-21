@@ -89,6 +89,39 @@ export async function roundIndex() {
   return map;
 }
 
+// ランごとの映像。run_id → 映像を開く URL の Map。
+// 映像は付け足しなので、videos/videos.json が無い・壊れているときも空の Map を返し、
+// 1大会ぶんの書き間違いはその大会だけを飛ばす。遅いときに結果を待たせないよう、
+// 画面側は結果を先に描き、これが届いてから描き直す。
+// dataVersion とは別に更新されるため、毎回サーバーに確かめる。
+export async function videos() {
+  const map = new Map();
+  try {
+    const r = await fetch(BASE + 'videos/videos.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('videos.json が読めません (' + r.status + ')');
+    for (const set of (await r.json()).sets) {
+      try {
+        const urls = Object.entries(set.files).map(([runId, file]) => [runId, videoUrl(set.folder_url, file)]);
+        for (const [runId, url] of urls) if (url) map.set(runId, url);
+      } catch (err) {
+        console.warn('映像のリンクを表示しません（' + (set && set.label) + '）：' + err.message);
+      }
+    }
+  } catch (err) {
+    console.warn('映像のリンクを表示しません：' + err.message);
+  }
+  return map;
+}
+
+// 共有フォルダの URL とファイル名から、その映像を開く URL を作る。フォルダの URL が空なら null
+function videoUrl(folderUrl, file) {
+  if (!folderUrl) return null;
+  const u = new URL(folderUrl);
+  if (u.protocol !== 'https:') throw new Error('https でない URL です');
+  u.searchParams.set('preview', file);
+  return u.href;
+}
+
 export async function athleteMap() {
   const list = await athletes();
   return new Map(list.map((a) => [a.athlete_id, a]));

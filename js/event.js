@@ -4,7 +4,7 @@ import * as data from './data.js';
 import {
   el, clear, cell, num, mountNav, errorBox, eventName, eventDates, seriesLabel, genderLabel, roundLabel, tierBadge,
   tierHelp, verificationBadge, layerMark, layerStatusLabel, LAYER_LABEL, statusBadge, reportLink, athleteHref, isNarrow,
-  onWidthChange, queryParam, noteLayers, eventHref, meetButtonLabel,
+  onWidthChange, queryParam, noteLayers, eventHref, meetButtonLabel, videoLink,
 } from './ui.js';
 
 let manifest = null;
@@ -13,6 +13,7 @@ let allEvents = [];
 let runsByRound = new Map();
 let lines = new Map();
 let current = null;   // 表示中の round
+let videos = new Map();   // run_id → 映像の URL（映像のあるランだけ）
 
 // 結果表の見た目（ナショナルチーム用の moguls-results と同じ）。'fis' = 公式 PDF と同じ3行ブロック（既定）、
 // 'table' = 1ラン1行の表。localStorage が使えない環境でも既定で表示できるように try/catch で包む。
@@ -117,9 +118,13 @@ function verificationBlock(r) {
   return noteLayers(badge.text, details);
 }
 
+function roundRuns(r) {
+  return (runsByRound.get(r.round_id) || []).slice().sort((a, b) => (a.rank || 999) - (b.rank || 999) || (a.bib || 0) - (b.bib || 0));
+}
+
 function renderRound() {
   const r = current;
-  const runs = (runsByRound.get(r.round_id) || []).slice().sort((a, b) => (a.rank || 999) - (b.rank || 999) || (a.bib || 0) - (b.bib || 0));
+  const runs = roundRuns(r);
   const head = clear(document.getElementById('round-head'));
   head.append(el('div', { class: 'round-title' }, [
     el('h3', { text: genderLabel(r.gender) + ' ' + roundLabel(r) + '　' + (r.date || '') }),
@@ -133,6 +138,10 @@ function renderRound() {
   if (line && line.cut) kv.push(line.cut.label + '：' + line.cut.run.name + ' ' + num(line.cut.run.run_score) + ' 点');
   if (kv.length) head.append(el('p', { class: 'meta', text: kv.join('　／　') }));
   head.append(verificationBlock(r));
+  renderResults(r, runs);
+}
+
+function renderResults(r, runs) {
   const box = clear(document.getElementById('results'));
   // 審判点・得点のある段階だけ FIS 形式にできる。順位のみ・デュアルモーグルは従来の表
   const fisCapable = r.tier !== 'rank' && !runs.some((x) => x.components && x.components.progression);
@@ -269,7 +278,10 @@ function fisIdentityCells(item, L) {
     el('td', { class: 'num', text: head ? (r.bib ?? '') : '' }),
   ];
   if (L.intl) cells.push(el('td', { class: 'num', text: head ? (r.fis_code || '') : '' }));
-  cells.push(el('td', { class: 'name' }, head ? [el('a', { href: athleteHref(r.athlete_id), text: r.name })] : []));
+  cells.push(el('td', { class: 'name' }, [
+    head ? el('a', { href: athleteHref(r.athlete_id), text: r.name }) : null,
+    videoLink(videos.get(r.run_id), r),
+  ]));
   cells.push(el('td', { text: head ? (L.intl ? (r.noc || '') : (r.affiliation || '')) : '' }));
   if (L.intl) cells.push(el('td', { class: 'num', text: head ? (r.yb ?? '') : '' }));
   else if (L.showClub) cells.push(el('td', { class: 'club', text: head ? (r.club || '') : '' }));
@@ -464,6 +476,7 @@ function renderFisCards(r, items) {
       el('div', { class: 'fis-card-head' }, [
         el('span', { class: 'fis-rank', text: head.rank ?? '' }),
         el('span', { class: 'fis-name' }, [el('a', { href: athleteHref(head.athlete_id), text: head.name })]),
+        L.qLayout ? null : videoLink(videos.get(head.run_id), head),
         el('span', { class: 'fis-noc', text: org || '' }),
         scoreNode(head, headScore, 'fis-score'),
       ]),
@@ -475,6 +488,7 @@ function renderFisCards(r, items) {
         sub.push(el(item.role === 'alt' ? 'summary' : 'div', { class: 'fis-sub-head' + (run.counting ? ' counting' : '') }, [
           el('span', { text: item.role === 'alt' ? 'もう 1 本（' + item.label + '）' : (item.label || '') }),
           run.counting ? el('span', { class: 'badge official', text: item.role === 'best' ? '良い方' : '採用' }) : null,
+          videoLink(videos.get(run.run_id), run),
           scoreNode(run, run.run_score, 'fis-sub-score'),
         ]));
       }
@@ -506,7 +520,7 @@ function renderFisCards(r, items) {
 }
 
 function nameCell(run) {
-  return el('td', {}, [el('a', { href: athleteHref(run.athlete_id), text: run.name }), ...statusBadge(run)]);
+  return el('td', {}, [el('a', { href: athleteHref(run.athlete_id), text: run.name }), ...statusBadge(run), videoLink(videos.get(run.run_id), run)]);
 }
 
 function renderTable(r, runs) {
@@ -589,6 +603,7 @@ function renderCards(r, runs) {
     const head = el('div', { class: 'rec-head' }, [
       el('span', { class: 'rec-rank', text: run.rank ? run.rank + '位' : (run.status || '—') }),
       el('a', { class: 'rec-name', href: athleteHref(run.athlete_id), text: run.name }),
+      videoLink(videos.get(run.run_id), run),
       el('span', { class: 'rec-total', text: run.run_score !== null && run.run_score !== undefined ? num(run.run_score) : '' }),
     ]);
     const sub = [run.affiliation || run.noc, run.club].filter(Boolean).join(' ');
@@ -607,6 +622,7 @@ function renderCards(r, runs) {
 
 async function main() {
   mountNav('index.html');
+  const videosLoading = data.videos();   // 待たない。届いたら下で描き直す
   const id = queryParam('id');
   try {
     manifest = await data.manifest();
@@ -648,6 +664,11 @@ async function main() {
   current = event.rounds.find((r) => r.round_id === want) || event.rounds.find((r) => r.round === 'F2') || event.rounds[event.rounds.length - 1];
   renderChips();
   renderRound();
+  videosLoading.then((v) => {
+    videos = v;
+    const shown = roundRuns(current);
+    if (shown.some((r) => v.has(r.run_id))) renderResults(current, shown);
+  });
   onWidthChange(() => renderRound());
 }
 

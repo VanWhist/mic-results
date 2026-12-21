@@ -167,6 +167,14 @@ export function statusBadge(run) {
   return out;
 }
 
+// ---- 映像 -------------------------------------------------------------------
+// url は data.videos() の値。映像の無いランでは null を返し、何も出さない。
+export function videoLink(url, run) {
+  if (!url) return null;
+  return el('a', { class: 'video-link', href: url, target: '_blank', rel: 'noopener noreferrer',
+    title: '映像を別のタブで開く', 'aria-label': (run.name || '') + ' ' + roundLabel(run.q_block === 'Q1' ? 'Q1' : run.round) + 'の映像を別のタブで開く', text: '▶映像' });
+}
+
 // ---- 誤り報告リンク ----------------------------------------------------------
 // opts.text・opts.cls：ラウンドの見出しのボタン（誤りを連絡）として使うときの文言とクラス
 export function reportLink(ctx, opts = {}) {

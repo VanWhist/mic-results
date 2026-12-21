@@ -68,6 +68,12 @@ python -m http.server 8790 --directory D:\Claude\ジャッジ分析\mic-results
 
 http://localhost:8790/ を開いて確認したら、`git add -A && git commit && git push`。
 
+### 映像のリンク（任意）
+
+`videos/videos.json` に「`run_id` → 映像のファイル名」と、映像のフォルダの共有リンク（`folder_url`）を書くと、結果表と選手ページのそのランに「▶映像」が出ます。
+大会ごとに `sets` に1つ足します。`folder_url` が空の間は何も出ません。ETL はこのファイルを読まず、書き換えもしません。
+映像のファイル名を変えたり移したりするとリンクが切れます。W杯・世界選手権・五輪の `run_id` は moguls-results と同じなので、同じ内容で使えます。
+
 ## 2. 記録の3段階（tier）
 
 | tier | 内容 | 検証 |
@@ -94,6 +100,7 @@ etl/athlete_master.json    同一人物の統合（自動では統合しない�
 golden/                    目視で作った正解データ
 inventory/                 棚卸し（FIS カレンダー 1990-91〜、SAJ データバンク 2011-12〜）
 data/                      公開データ（内容ハッシュ付き JSON ＋ manifest.json）
+videos/                    ランごとの映像の対応表（videos.json。ETL の生成物ではない）
 docs/検証レポート.md       ETL が毎回生成
 ```
 
