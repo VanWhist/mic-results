@@ -101,8 +101,10 @@ export async function videos() {
     if (!r.ok) throw new Error('videos.json が読めません (' + r.status + ')');
     for (const set of (await r.json()).sets) {
       try {
-        const urls = Object.entries(set.files).map(([runId, file]) => [runId, videoUrl(set.folder_url, file)]);
+        const urls = Object.entries(set.files).map(([runId, file]) => [runId, videoUrl(set.folder_url, file, (set.file_ids || {})[file])]);
         for (const [runId, url] of urls) if (url) map.set(runId, url);
+        const missing = set.file_ids ? Object.values(set.files).filter((f) => !set.file_ids[f]) : [];
+        if (missing.length) console.warn('file_ids に無い映像があります（' + set.label + '）：' + missing.join(', '));
       } catch (err) {
         console.warn('映像のリンクを表示しません（' + (set && set.label) + '）：' + err.message);
       }
@@ -113,11 +115,19 @@ export async function videos() {
   return map;
 }
 
-// 共有フォルダの URL とファイル名から、その映像を開く URL を作る。フォルダの URL が空なら null
-function videoUrl(folderUrl, file) {
+// 共有フォルダの URL とファイル名から、その映像を開く URL を作る。フォルダの URL が空なら null。
+// ファイルの番号（file_ids）があれば動画そのものの URL にする。www.dropbox.com の URL は、Dropbox アプリの入った
+// スマホではアプリに渡り、その映像ではなくフォルダの一覧が開いてしまうため。番号が無い映像は Dropbox の画面で開く。
+function videoUrl(folderUrl, file, fileId) {
   if (!folderUrl) return null;
   const u = new URL(folderUrl);
   if (u.protocol !== 'https:') throw new Error('https でない URL です');
+  const folder = u.pathname.match(/^\/scl\/fo\/[^/]+\//);
+  const rlkey = u.searchParams.get('rlkey');
+  if (typeof fileId === 'string' && fileId && folder && rlkey) {
+    return 'https://dl.dropboxusercontent.com' + folder[0] + encodeURIComponent(fileId) + '/' + encodeURIComponent(file)
+      + '?' + new URLSearchParams({ rlkey, raw: '1' });
+  }
   u.searchParams.set('preview', file);
   return u.href;
 }
